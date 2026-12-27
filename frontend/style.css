@@ -1,0 +1,49 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; background: #0C1322; color: #ADC6FF; font: 16px/1.6 Commissioner, sans-serif; }
+#net { position: fixed; inset: 0; z-index: -1; opacity: .6; }
+nav { display: flex; justify-content: space-between; align-items: center; padding: 10px 24px; background: #141B2Bdd; }
+nav b { color: #D2BBFF; font: 900 1.4rem 'Red Hat Display', sans-serif; }
+main { max-width: 920px; margin: auto; padding: 28px 16px; }
+header { text-align: center; padding: 30px 0; }
+h1, h2 { color: #D2BBFF; font-family: 'Red Hat Display', sans-serif; line-height: 1.2; }
+h1 { font-size: clamp(2rem, 6vw, 3.4rem); margin: 0; }
+section, #stats div { background: #141B2Bee; border: 1px solid #0566D966; border-radius: 18px; padding: 22px; margin-bottom: 20px; }
+section:focus-within { border-color: #7C3AED; box-shadow: 0 0 35px #7C3AED55; }
+#drop { display: grid; place-items: center; padding: 34px; border: 2px dashed #0566D9; border-radius: 14px; cursor: pointer; transition: .2s; }
+#drop.over, #drop:hover { border-color: #7C3AED; background: #7C3AED22; transform: scale(1.01); }
+textarea, input, pre { width: 100%; background: #0C1322; color: #ADC6FF; border: 1px solid #0566D9; border-radius: 10px; padding: 12px; font: 14px 'Red Hat Mono', monospace; }
+pre { white-space: pre-wrap; min-height: 60px; }
+.kw { color: #D2BBFF; }
+button, .btn { display: inline-block; background: #7C3AED; color: #D2BBFF; border: 1px solid #7C3AED; border-radius: 10px; padding: 9px 18px; margin: 8px 8px 0 0; font: 600 15px Commissioner, sans-serif; cursor: pointer; text-decoration: none; transition: .2s; }
+button:hover, .btn:hover { transform: translateY(-2px); box-shadow: 0 0 18px #7C3AED; }
+button:disabled { opacity: .5; }
+.alt { background: transparent; border-color: #0566D9; color: #ADC6FF; }
+.chip { background: #0566D922; border-color: #0566D9; color: #ADC6FF; border-radius: 99px; padding: 5px 14px; font-size: 13px; animation: pop .35s backwards; }
+@keyframes pop { from { opacity: 0; transform: scale(.6); } }
+#steps { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; list-style: none; }
+#steps li { padding: 6px 14px; border: 1px solid #0566D9; border-radius: 99px; opacity: .4; }
+#steps li.now { opacity: 1; border-color: #7C3AED; animation: glow .8s infinite alternate; }
+#steps li.done { opacity: 1; color: #4EDEA3; border-color: #4EDEA3; }
+@keyframes glow { to { box-shadow: 0 0 18px #7C3AED; } }
+#stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-top: 20px; }
+#stats strong { display: block; font: 900 2rem 'Red Hat Display', sans-serif; color: #4EDEA3; }
+.chart { position: relative; height: 320px; }
+.scroll { overflow: auto; max-height: 420px; margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #ADC6FF22; white-space: nowrap; }
+th { position: sticky; top: 0; background: #141B2B; color: #D2BBFF; cursor: pointer; }
+tbody tr:hover { background: #7C3AED33; }
+aside { position: fixed; top: 0; right: 0; bottom: 0; width: min(320px, 90vw); overflow: auto; padding: 20px; background: #141B2B; border-left: 1px solid #7C3AED; transform: translateX(100%); visibility: hidden; transition: .3s; }
+aside.open { transform: none; visibility: visible; }
+aside .chip { display: block; width: 100%; text-align: left; border-radius: 10px; }
+#info { color: #4EDEA3; }
+#msg { color: #FFB95F; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+aside .head { display: flex; justify-content: space-between; align-items: center; }
+aside .icon { background: transparent; border: 0; color: #FFB3AD; font-size: 20px; margin: 0; padding: 4px 10px; }
+aside .item { display: flex; gap: 6px; align-items: center; }
+aside .item .chip:first-child { flex: 1; }
+aside .item .chip:last-child { width: auto; border-color: #FFB3AD; }
+.step { margin: 10px 0; animation: pop .5s backwards; }
+.step i { display: block; height: 10px; border-radius: 9px; background: linear-gradient(90deg, #7C3AED, #0566D9); }

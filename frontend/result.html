@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QueryVolt · Result</title>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;600&family=Red+Hat+Display:wght@700;900&family=Red+Hat+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="layout.css">
+</head>
+<body>
+  <canvas id="net"></canvas>
+  <nav><b>QueryVolt</b><button id="openHistory" class="alt">History</button></nav>
+  <main>
+    <h1 id="title">No result yet</h1>
+    <div id="stats"></div>
+
+    <section>
+      <h2>SQL query</h2>
+      <pre id="sql"></pre>
+      <button id="copy" class="alt">Copy SQL</button>
+      <button id="edit" class="alt">Edit</button>
+      <button id="run" hidden>Run</button>
+      <p id="sqlMsg"></p>
+      <p id="why"></p>
+    </section>
+        <section>
+      <h2>Ask a follow-up</h2>
+      <input id="follow" placeholder="Only those above 50">
+      <button id="followAsk">Ask</button>
+      <p id="followMsg"></p>
+    </section>
+
+    <section id="chartBox" hidden>
+      <h2>Chart</h2>
+      <div class="chips" id="types"></div>
+      <div class="chart"><canvas id="chart"></canvas></div>
+    </section>
+
+    <section>
+      <h2>Result</h2>
+      <input id="search" placeholder="Search these results">
+      <div class="scroll"><table id="out"></table></div>
+      <button id="copyTable">Copy table</button>
+      <button id="download">Download CSV</button>
+      <a class="btn alt" href="index.html">Ask another question</a>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script src="rag.js"></script>
+  <script>
+    const d = read("result", null);
+    if (d) {
+      $("title").textContent = d.question;
+      $("why").textContent = d.explanation;
+
+      let i = 0;
+      const typing = setInterval(() => {
+        highlight($("sql"), d.sql.slice(0, i += 2));
+        if (i >= d.sql.length) clearInterval(typing);
+      }, 20);
+
+      const label = d.columns.findIndex((_, k) => typeof d.rows[0]?.[k] === "string");
+      const value = d.columns.findIndex((_, k) => typeof d.rows[0]?.[k] === "number");
+
+      const stats = [["Rows returned", d.rows.length]];
+      if (value >= 0) {
+        const nums = d.rows.map(r => r[value]).filter(v => typeof v === "number");
+        stats.push([`Highest ${d.columns[value]}`, Math.max(...nums)],
+                   [`Average ${d.columns[value]}`, nums.reduce((a, b) => a + b, 0) / nums.length]);
+      }
+      stats.forEach(([name, target]) => {
+        const card = document.createElement("div");
+        const big = document.createElement("strong");
+        const small = document.createElement("span");
+        small.textContent = name;
+        card.append(big, small);
+        $("stats").append(card);
+        const start = performance.now();
+        (function count(now) {
+          const p = Math.max(0, Math.min((now - start) / 900, 1));
+          big.textContent = (target * p).toLocaleString(undefined,
+            { maximumFractionDigits: Number.isInteger(target) ? 0 : 2 });
+          if (p < 1) requestAnimationFrame(count);
+        })(start);
+      });
+
+      let rows = [...d.rows], column = -1, up = true;
+      function draw() {
+        const term = $("search").value.toLowerCase();
+        const shown = rows.filter(r => r.join(" ").toLowerCase().includes(term));
+        table($("out"), d.columns, shown, k => {
+          up = column === k ? !up : true;
+          column = k;
+          rows.sort((a, b) => String(a[k] ?? "").localeCompare(String(b[k] ?? ""), undefined, { numeric: true }) * (up ? 1 : -1));
+          draw();
+        });
+      }
+      $("search").oninput = draw;
+      draw();
+
+      if (label >= 0 && value >= 0) {
+        $("chartBox").hidden = false;
+        const colours = ["#7C3AED", "#0566D9", "#4EDEA3", "#FFB95F", "#FFB3AD", "#D2BBFF", "#ADC6FF"];
+        let chart;
+        function plot(type) {
+          chart?.destroy();
+          chart = new Chart($("chart"), {
+            type,
+            data: {
+              labels: d.rows.map(r => r[label]),
+              datasets: [{ label: d.columns[value], data: d.rows.map(r => r[value]),
+                backgroundColor: type === "pie" ? colours : "#7C3AED",
+                borderColor: type === "line" ? "#0566D9" : "#141B2B" }]
+            },
+            options: { maintainAspectRatio: false, color: "#ADC6FF",
+              scales: type === "pie" ? {} : {
+                x: { ticks: { color: "#ADC6FF" } },
+                y: { beginAtZero: true, ticks: { color: "#ADC6FF" } } } }
+          });
+        }
+        ["bar", "line", "pie"].forEach(type => chip($("types"), type, () => plot(type)));
+        plot("bar");
+      }
+            function show(result) {
+        save("result", result);
+        save("history", [result, ...read("history", [])].slice(0, 10));
+        location.reload();
+      }
+
+      $("edit").onclick = () => {
+        clearInterval(typing);
+        $("sql").textContent = d.sql;
+        $("sql").contentEditable = "true";
+        $("sql").focus();
+        $("run").hidden = false;
+      };
+
+      $("run").onclick = async () => {
+        try {
+          const result = await api("/api/run", JSON.stringify({ sql: $("sql").textContent }));
+          show({ ...result, question: d.question, explanation: "You edited this query." });
+        } catch (e) { $("sqlMsg").textContent = e.message; }
+      };
+
+      $("followAsk").onclick = async () => {
+        const question = $("follow").value.trim();
+        if (!question) return;
+        $("followAsk").disabled = true;
+        $("followMsg").textContent = "Thinking…";
+        try {
+          show(await api("/api/query", JSON.stringify({
+            question, previous_question: d.question, previous_sql: d.sql })));
+        } catch (e) {
+          $("followMsg").textContent = e.message;
+          $("followAsk").disabled = false;
+        }
+      };
+      $("copy").onclick = async () => {
+        await navigator.clipboard.writeText(d.sql);
+        $("copy").textContent = "Copied";
+      };
+      $("copyTable").onclick = async () => {
+        const text = [...$("out").rows].map(row =>
+          [...row.cells].map(cell => {
+            const value = cell.textContent.replace(/ ↕$/, "").replace(/[\t\r\n]+/g, " ");
+            return /^[=@]/.test(value) ? "'" + value : value;
+          }).join("\t")
+        ).join("\n");
+        await navigator.clipboard.writeText(text);
+        $("copyTable").textContent = "Copied ✓";
+        setTimeout(() => $("copyTable").textContent = "Copy table", 1500);
+      };
+      $("download").onclick = () => {
+        const cell = v => {
+          let s = String(v ?? "");
+          if (typeof v === "string" && /^[=+\-@]/.test(s)) s = "'" + s;
+          return `"${s.replace(/"/g, '""')}"`;
+        };
+        const text = [d.columns, ...d.rows].map(r => r.map(cell).join(",")).join("\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+        a.download = "result.csv";
+        a.click();
+      };
+    }
+  </script>
+  <script src="xray.js"></script>
+  <script src="layout.js"></script>
+</body>
+</html>

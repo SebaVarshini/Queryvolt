@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QueryVolt · Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="layout.css">
+</head>
+<body>
+  <canvas id="net"></canvas>
+  <nav><b>QueryVolt</b><button id="openHistory" class="alt">History</button></nav>
+  <main>
+    <h1>Dashboard</h1>
+    <p id="msg">Building your dashboard…</p>
+    <div id="grid"></div>
+    <a class="btn alt" href="index.html">Back</a>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script>
+    api("/api/dashboard").then(({ charts }) => {
+      $("msg").textContent = charts.length ? "" : "No charts could be built. Refresh to retry.";
+      charts.forEach(c => {
+        const box = document.createElement("section");
+        const title = document.createElement("h2");
+        title.textContent = c.title;
+        box.append(title);
+        $("grid").append(box);
+        if (typeof c.rows[0]?.[1] === "number") {
+          const canvas = document.createElement("canvas");
+          box.append(canvas);
+          new Chart(canvas, { type: "bar",
+            data: { labels: c.rows.map(r => r[0]),
+              datasets: [{ label: c.columns[1], data: c.rows.map(r => r[1]), backgroundColor: "#7C3AED" }] },
+            options: { color: "#ADC6FF",
+              scales: { x: { ticks: { color: "#ADC6FF" } }, y: { beginAtZero: true, ticks: { color: "#ADC6FF" } } } } });
+        } else {
+          const t = document.createElement("table");
+          box.append(t);
+          table(t, c.columns, c.rows);
+        }
+      });
+    }).catch(e => $("msg").textContent = e.message);
+  </script>
+</body>
+</html>

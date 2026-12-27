@@ -1,0 +1,27 @@
+@import url('https://fonts.googleapis.com/css2?family=Commissioner:wght@400;600&family=Red+Hat+Display:wght@700;900&family=Red+Hat+Mono&display=swap');
+
+nav { padding: 14px max(24px, calc((100% - 1130px) / 2)); }
+main { max-width: 1180px; padding: 36px 24px 60px; }
+header { padding: 8px 0 30px; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); margin-bottom: 8px; }
+h2 { margin: 0 0 18px; font-size: 1.15rem; }
+section { padding: 28px; margin-bottom: 24px; }
+textarea { resize: vertical; margin-bottom: 6px; }
+
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+@media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.chips .chip { margin: 0; }
+#drop { padding: 28px; margin-bottom: 8px; }
+
+summary { cursor: pointer; color: #D2BBFF; font: 700 1.1rem 'Red Hat Display', sans-serif; }
+details input { margin-top: 16px; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 18px; }
+.tabs button { margin: 0; background: transparent; border-color: #0566D9; color: #ADC6FF; }
+.tabs button.on { background: #7C3AED; border-color: #7C3AED; color: #D2BBFF; }
+.off { display: none !important; }
+#search { max-width: 340px; }
+
+#grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 24px; margin-bottom: 24px; }
+#grid section { margin: 0; min-width: 0; }

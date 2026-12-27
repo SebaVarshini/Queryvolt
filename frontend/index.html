@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QueryVolt · Ask</title>
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;600&family=Red+Hat+Display:wght@700;900&family=Red+Hat+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="net"></canvas>
+  <nav><b>QueryVolt</b><button id="openHistory" class="alt">History</button></nav>
+  <main>
+    <header>
+      <h1>Talk to your data</h1>
+      <p>Drop a CSV, ask in plain English, and watch it answer.</p>
+    </header>
+
+    <section>
+      <h2>Your dataset</h2>
+      <label id="drop">
+        <strong>Drag a CSV here</strong>
+        <span>or click to choose a file</span>
+        <input type="file" id="file" accept=".csv" hidden>
+      </label>
+      <button id="sample" class="alt">Use sample students</button>
+      <a class="btn alt" href="dashboard.html">One-click dashboard</a>
+      <p id="info"></p>
+      <div id="columns" class="chips"></div>
+      <div class="scroll"><table id="preview"></table></div>
+    </section>
+
+    <section>
+      <h2>Your question</h2>
+      <textarea id="q" rows="3"></textarea>
+      <div id="ideas" class="chips"></div>
+      <button id="ask">Get answer</button>
+      <button id="mic" class="alt">🎤 Speak</button>
+      <ol id="steps" hidden>
+        <li>Reading schema</li><li>Writing SQL</li><li>Running query</li>
+      </ol>
+      <p id="msg"></p>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+    <script src="rag.js"></script>
+  <script>
+    function showData(d) {
+      $("info").textContent = `${d.count} rows and ${d.columns.length} columns loaded`;
+      table($("preview"), d.columns, d.preview);
+      $("columns").textContent = "";
+      d.columns.forEach((c, i) => {
+        chip($("columns"), c, () => $("q").value += ` ${c}`).style.animationDelay = `${i * 60}ms`;
+      });
+      const numbers = d.columns.filter((_, i) => typeof d.preview[0][i] !== "string" && !isNaN(d.preview[0][i]));
+      const texts = d.columns.filter(c => !numbers.includes(c));
+      const n = numbers[0], t = texts[0];
+      const ideas = ["How many rows are there?"];
+      if (n) ideas.push(`Show the top 5 rows by ${n}`, `What is the average ${n}?`);
+      if (t) ideas.push(`Count rows for each ${t}`);
+      if (n && t) ideas.push(`Average ${n} for each ${t}`);
+      $("ideas").textContent = "";
+      ideas.forEach(text => chip($("ideas"), text, () => $("q").value = text));
+    }
+
+    async function load(path, body) {
+      $("info").textContent = "Loading your data…";
+      try {
+        const d = await api(path, body);
+        save("dataset", d);
+        showData(d);
+      } catch (e) { $("info").textContent = e.message; }
+    }
+
+    $("sample").onclick = () => load("/api/sample");
+    $("file").onchange = e => e.target.files[0] && load("/api/upload", e.target.files[0]);
+    ["dragenter", "dragover", "dragleave", "drop"].forEach(type =>
+      $("drop").addEventListener(type, e => {
+        e.preventDefault();
+        $("drop").classList.toggle("over", type === "dragenter" || type === "dragover");
+        if (type === "drop" && e.dataTransfer.files[0]) load("/api/upload", e.dataTransfer.files[0]);
+      }));
+
+    const examples = ["Show the top 5 rows…", "What is the average…", "Count rows for each…"];
+    let word = 0, letter = 0;
+    setInterval(() => {
+      $("q").placeholder = examples[word].slice(0, ++letter);
+      if (letter > examples[word].length + 15) { letter = 0; word = (word + 1) % examples.length; }
+    }, 80);
+
+    $("ask").onclick = async () => {
+      const question = $("q").value.trim();
+      if (!question) return $("msg").textContent = "Type a question first.";
+      $("ask").disabled = true;
+      $("msg").textContent = "";
+      $("steps").hidden = false;
+      const items = [...$("steps").children];
+      let step = 0;
+      const show = () => items.forEach((li, i) => li.className = i < step ? "done" : i === step ? "now" : "");
+      show();
+      const timer = setInterval(() => { step = Math.min(step + 1, 2); show(); }, 700);
+      try {
+        const d = await api("/api/query", JSON.stringify({ question }));
+        save("result", d);
+        save("history", [d, ...read("history", [])].slice(0, 10));
+        location.href = "result.html";
+      } catch (e) {
+        $("msg").textContent = e.message;
+        $("steps").hidden = true;
+      }
+      clearInterval(timer);
+      $("ask").disabled = false;
+    };
+        const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Speech) $("mic").hidden = true;
+    else {
+      const voice = new Speech();
+      voice.lang = "en-IN";
+      const reset = () => { $("mic").textContent = "🎤 Speak"; $("mic").disabled = false; };
+      voice.onresult = e => $("q").value = e.results[0][0].transcript;
+      voice.onerror = e => $("msg").textContent = `Voice input failed: ${e.error}`;
+      voice.onend = reset;
+      $("mic").onclick = () => {
+        $("msg").textContent = "";
+        $("mic").textContent = "Listening…";
+        $("mic").disabled = true;
+        voice.start();
+      };
+    }
+    const last = read("dataset", null);
+    if (last) showData(last);
+  </script>
+</body>
+</html>
